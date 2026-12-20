@@ -1,20 +1,22 @@
-name: Release vscode-server image
+name: Publish vscode-server image
 
 on:
   push:
     branches:
     - main
-
   schedule:
-  - cron:  '0 0 * * 6'
-
-  workflow_dispatch:
+  - cron: 0 0 * * 6
+  workflow_dispatch: null
 
 permissions:
   contents: read
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yaml
   build:
+    needs:
+    - checks
     permissions:
       contents: read
       packages: write
@@ -29,7 +31,8 @@ jobs:
         - jammy
         - noble
     steps:
-    - run: |
+    - id: prepare
+      run: |
         PLATFORM=${{ matrix.platform }}
 
         case ${PLATFORM} in
@@ -38,8 +41,8 @@ jobs:
         *) echo "unsupported platform"; exit 1 ;;
         esac
 
-        echo ARTIFACT_NAME=image-digest-${{ matrix.variant }}-${PLATFORM//\//-} >> $GITHUB_ENV
-        echo VSCODE_URL="https://code.visualstudio.com/sha/download?build=stable&os=${VSCODE_OS}" >> $GITHUB_ENV
+        echo artifact_name=image-digest-${{ matrix.variant }}-${PLATFORM//\//-} >> "$GITHUB_OUTPUT"
+        echo vscode_url="https://code.visualstudio.com/sha/download?build=stable&os=${VSCODE_OS}" >> "$GITHUB_OUTPUT"
     - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
     - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
     - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -68,7 +71,7 @@ jobs:
         build-args: |
           DISTRO=ubuntu
           VARIANT=${{ matrix.variant }}
-          VSCODE_URL=${{ env.VSCODE_URL }}
+          VSCODE_URL=${{ steps.prepare.outputs.vscode_url }}
 
           DOCKER_VERSION=27.3.1
           GO_VERSION=1.23.2
@@ -76,7 +79,7 @@ jobs:
           NODE_VERSION=20.18.0
           PYTHON_VERSION=3.13.0
           RUST_VERSION=1.82.0
-        labels: ${{ env.DOCKER_METADATA_OUTPUT_LABELS }}
+        labels: ${{ steps.metadata.outputs.labels }}
         outputs: type=image,name=ghcr.io/${{ github.repository }},name-canonical=true,push=true,push-by-digest=true
         platforms: ${{ matrix.platform }}
     - run: |
@@ -88,16 +91,15 @@ jobs:
       with:
         compression-level: 0
         if-no-files-found: error
-        name: ${{ env.ARTIFACT_NAME }}
+        name: ${{ steps.prepare.outputs.artifact_name }}
         path: /tmp/image-digests/*
         retention-days: 1
-
   release:
+    needs:
+    - build
     permissions:
       packages: write
     runs-on: ubuntu-latest
-    needs:
-    - build
     strategy:
       matrix:
         variant:
@@ -131,7 +133,5 @@ jobs:
         path: /tmp/image-digests
         pattern: image-digest-${{ matrix.variant}}-*
     - run: |
-        docker buildx imagetools create \
-          $(jq --compact-output --raw-output '.tags | map("--tag " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
-          $(printf 'ghcr.io/${{ github.repository }}@sha256:%s ' *)
+        docker buildx imagetools create $(jq --compact-output --raw-output '.tags | map("--tag " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") $(printf 'ghcr.io/${{ github.repository }}@sha256:%s ' *)
       working-directory: /tmp/image-digests
