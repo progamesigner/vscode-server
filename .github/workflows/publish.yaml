@@ -56,11 +56,11 @@ jobs:
       with:
         images: ghcr.io/${{ github.repository }}
         labels: |
-          org.opencontainers.image.authors=Yang Sheng Han
-          org.opencontainers.image.documentation=https://github.com/${{ github.repository }}
-          org.opencontainers.image.title=vscode-server-ubuntu-${{ matrix.variant }}
-          org.opencontainers.image.vendor=https://github.com/${{ github.repository }}
-          org.opencontainers.image.version=${{ github.sha }}
+          org.opencontainers.image.authors=Yang Sheng Han <progamesigner@gmail.com>
+          org.opencontainers.image.description=VS Code Server with remote tunnels and development tools on Ubuntu ${{ matrix.variant }}
+          org.opencontainers.image.url=https://code.visualstudio.com/docs/remote/vscode-server
+          org.opencontainers.image.vendor=progamesigner
+          org.opencontainers.image.version=build-${{ github.run_number }}.${{ github.run_attempt }}
         tags: |
           type=raw,value=latest,enable=${{ matrix.variant == 'noble' }}
           type=raw,value=${{ matrix.variant }}
@@ -118,12 +118,6 @@ jobs:
     - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
       with:
         images: ghcr.io/${{ github.repository }}
-        labels: |
-          org.opencontainers.image.authors=Yang Sheng Han
-          org.opencontainers.image.documentation=https://github.com/${{ github.repository }}
-          org.opencontainers.image.title=vscode-server-ubuntu-${{ matrix.variant }}
-          org.opencontainers.image.vendor=https://github.com/${{ github.repository }}
-          org.opencontainers.image.version=${{ github.sha }}
         tags: |
           type=raw,value=latest,enable=${{ matrix.variant == 'noble' }}
           type=raw,value=${{ matrix.variant }}
